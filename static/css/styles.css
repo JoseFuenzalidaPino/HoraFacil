@@ -132,6 +132,11 @@ h1, h2, h3, h4, h5 { font-weight: 600; }
 .hf-checklist > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .4rem; }
 .hf-checklist label { display: flex; gap: .5rem; align-items: center; cursor: pointer; }
 .hf-checklist .form-check-input { margin: 0; }
+/* Django copia la clase del widget al contenedor de la lista: se anula el estilo de casilla en ese div */
+.hf-checklist > div.form-check-input {
+  width: auto; height: auto; float: none; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: none; appearance: none; -webkit-appearance: none;
+}
 .hf-auth-card { max-width: 480px; margin: 0 auto; }
 .hf-auth-card.ancho { max-width: 640px; }
 
