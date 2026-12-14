@@ -146,14 +146,94 @@ sudo certbot --nginx -d tudominio.cl -d www.tudominio.cl
 
 3. En `.env` pon `DJANGO_SECURE_COOKIES=True` y reinicia: `sudo systemctl restart horafacil`.
 
-## 8. Actualizar la aplicación
+## 8. Actualizar la aplicación (Ubuntu)
 
 ```bash
 cd /home/ubuntu/HoraFacil
 bash deploy/actualizar.sh
 ```
 
-## Solución de problemas
+## 9. Servidor EC2 con Windows Server
+
+Los pasos 3 a 8 son para Ubuntu. Si la instancia EC2 es **Windows Server**, la administración se hace así.
+
+### Conectarse
+
+1. Consola AWS → **EC2** → *Instancias* → selecciona la instancia → **Conectar** → pestaña *Cliente RDP*.
+2. Descarga el archivo de escritorio remoto y usa *Obtener contraseña* (necesita la llave `.pem`) para el usuario `Administrator`.
+3. El security group debe permitir **RDP (3389)** solo desde tu IP.
+
+Dentro del escritorio remoto: menú **Inicio** → escribe `PowerShell` → ábrelo.
+
+### Rutas en este servidor
+
+| | Ubuntu (guía) | Windows (este servidor) |
+|---|---|---|
+| Carpeta del proyecto | `/home/ubuntu/HoraFacil` | `C:\Apps\HoraFacil` |
+| Python del proyecto | `.venv/bin/python` | `.\.venv\Scripts\python.exe` |
+| Configuración | `.env` | `.env` (en la misma carpeta) |
+
+Todos los comandos de abajo se ejecutan **dentro de la carpeta del proyecto**, donde está el `.env` con los datos de RDS:
+
+```powershell
+cd C:\Apps\HoraFacil
+```
+
+> ¿No sabes dónde quedó el proyecto? Búscalo con:
+> `Get-ChildItem C:\ -Recurse -Filter manage.py -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\site-packages\\' } | Select-Object DirectoryName`
+
+### Administradores y contraseñas
+
+```powershell
+# Crear un superusuario (entra al Panel del jefe y a /admin/)
+.\.venv\Scripts\python.exe manage.py createsuperuser
+
+# Cambiar la contraseña de un usuario
+.\.venv\Scripts\python.exe manage.py changepassword NOMBRE_DE_USUARIO
+```
+
+- El **correo es obligatorio** y no se puede repetir entre usuarios; no hace falta que exista (la aplicación no envía correos).
+- Mientras escribes la contraseña no se ve nada en pantalla: es normal.
+- Los usuarios se guardan en RDS: no hace falta reiniciar nada.
+- **No ejecutes `cargar_demo` en producción**: la contraseña de las cuentas demo está publicada en el repositorio. Si ya se ejecutó, cambia la contraseña de `jefe`, `carlos`, `diego`, `matias` y `cliente`.
+
+### Generar la `SECRET_KEY`
+
+```powershell
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+Pégala en `.env` como `DJANGO_SECRET_KEY=...` (sin comillas). Debe ser distinta a la de cualquier otro equipo. Al cambiarla se cierran las sesiones abiertas.
+
+### Actualizar la aplicación
+
+`deploy/actualizar.sh` es para Linux y no funciona en Windows. Los pasos equivalentes:
+
+1. **Traer el código nuevo.**
+   - Si la carpeta tiene `.git` (se instaló con `git clone`): `git pull`
+   - Si no lo tiene (se copió o se bajó como ZIP): descarga el ZIP nuevo desde GitHub y reemplaza los archivos, **sin borrar** `.env`, `.venv` ni `staticfiles`. Para no tener que hacer esto cada vez, conviene volver a instalar con `git clone` (requiere [Git para Windows](https://git-scm.com/download/win)).
+2. Aplicar cambios:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate --noinput
+.\.venv\Scripts\python.exe manage.py collectstatic --noinput
+```
+
+3. **Reiniciar el servidor web** para que cargue el código nuevo. Gunicorn no funciona en Windows, así que depende de cómo se esté sirviendo la aplicación en este servidor:
+   <!-- Completar: servidor usado (Waitress, IIS, servicio de Windows, etc.) y cómo reiniciarlo. -->
+   _Por completar por quien hizo la instalación._
+
+### Problemas comunes en Windows
+
+| Síntoma | Revisa |
+|---|---|
+| `No such file or directory: manage.py` | No estás en `C:\Apps\HoraFacil` (`cd C:\Apps\HoraFacil`) |
+| `.venv\Scripts\python.exe` no se reconoce | El entorno virtual tiene otro nombre (`dir -Force` para verlo) |
+| `Error: Este campo no puede estar vacío` en el correo | El correo es obligatorio: escribe uno con formato válido |
+| `Can't connect to MySQL server` | `DB_HOST` en `.env` y la regla 3306 del security group de RDS (origen = security group de esta EC2) |
+
+## Solución de problemas (Ubuntu)
 
 | Síntoma | Revisa |
 |---|---|
