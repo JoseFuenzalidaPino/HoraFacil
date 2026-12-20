@@ -12,14 +12,18 @@ from usuarios.models import Usuario
 
 from .disponibilidad import (
     DIAS_MAXIMOS_RESERVA,
+    MAX_CITAS_ACTIVAS,
     HoraNoDisponible,
+    LimiteCitasAlcanzado,
     ahora_local,
+    citas_activas,
     crear_cita,
     horas_disponibles,
+    mensaje_limite,
     motivo_sin_horas,
 )
 from .forms import CitaForm
-from .models import Barbero, Cita, Servicio
+from .models import HORAS_MINIMAS_CANCELACION, Barbero, Cita, Servicio
 
 
 def home(request):
@@ -56,7 +60,7 @@ def agendar(request):
         if form.is_valid():
             try:
                 cita = crear_cita(cliente=request.user, **form.cleaned_data)
-            except HoraNoDisponible as e:
+            except (HoraNoDisponible, LimiteCitasAlcanzado) as e:
                 messages.error(request, str(e))
             else:
                 messages.success(
@@ -69,6 +73,8 @@ def agendar(request):
         form = CitaForm(
             initial={"servicio": request.GET.get("servicio"), "barbero": request.GET.get("barbero")}
         )
+        if len(citas_activas(request.user)) >= MAX_CITAS_ACTIVAS:
+            messages.warning(request, mensaje_limite())
 
     hoy = ahora_local().date()
     return render(
@@ -113,7 +119,16 @@ def mis_citas(request):
     activas = [Cita.Estado.PENDIENTE, Cita.Estado.CONFIRMADA]
     proximas = citas.filter(fecha__gte=hoy, estado__in=activas).order_by("fecha", "hora_inicio")
     historial = citas.exclude(pk__in=proximas.values("pk")).order_by("-fecha", "-hora_inicio")[:30]
-    return render(request, "reservas/mis_citas.html", {"proximas": proximas, "historial": historial})
+    return render(
+        request,
+        "reservas/mis_citas.html",
+        {
+            "proximas": proximas,
+            "historial": historial,
+            "horas_cancelacion": HORAS_MINIMAS_CANCELACION,
+            "max_citas": MAX_CITAS_ACTIVAS,
+        },
+    )
 
 
 @require_POST
@@ -124,6 +139,12 @@ def cancelar_cita(request, pk):
         cita.estado = Cita.Estado.CANCELADA
         cita.save(update_fields=["estado", "actualizada"])
         messages.success(request, "Tu cita fue cancelada.")
+    elif cita.esta_activa:
+        messages.error(
+            request,
+            f"Solo puedes cancelar hasta {HORAS_MINIMAS_CANCELACION} horas antes de la cita. "
+            "Si no puedes asistir, comunícate con la barbería.",
+        )
     else:
         messages.error(request, "Esta cita ya no se puede cancelar.")
     return redirect("reservas:mis_citas")

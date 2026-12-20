@@ -1,10 +1,18 @@
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
 from django.test import TestCase
 from django.urls import reverse
 
-from .disponibilidad import HoraNoDisponible, ahora_local, crear_cita, horas_disponibles
+from .disponibilidad import (
+    MAX_CITAS_ACTIVAS,
+    HoraNoDisponible,
+    LimiteCitasAlcanzado,
+    ahora_local,
+    crear_cita,
+    horas_disponibles,
+)
 from .models import Barbero, Cita, DiaLibre, HorarioBarbero, Servicio
 
 Usuario = get_user_model()
@@ -114,3 +122,64 @@ class AccesoPorRolTests(BaseDatos):
         self.client.logout()
         self.assertEqual(self.client.get(reverse("reservas:home")).status_code, 200)
         self.assertEqual(self.client.get(reverse("usuarios:registro")).status_code, 200)
+
+
+class ReglasClienteTests(BaseDatos):
+    def test_limite_de_citas_activas(self):
+        horas = [time(10, 0), time(11, 0), time(12, 0)]
+        for h in horas[:MAX_CITAS_ACTIVAS]:
+            crear_cita(self.cliente, self.barbero, self.servicio, self.manana, h)
+        with self.assertRaises(LimiteCitasAlcanzado):
+            crear_cita(self.cliente, self.barbero, self.servicio, self.manana, horas[MAX_CITAS_ACTIVAS])
+
+    def test_cita_cancelada_no_cuenta_para_el_limite(self):
+        primera = crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(10, 0))
+        crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(11, 0))
+        primera.estado = Cita.Estado.CANCELADA
+        primera.save()
+        crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(12, 0))
+        self.assertEqual(Cita.objects.exclude(estado=Cita.Estado.CANCELADA).count(), 2)
+
+    def test_limite_se_muestra_en_la_web(self):
+        crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(10, 0))
+        crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(11, 0))
+        self.client.force_login(self.cliente)
+        r = self.client.post(reverse("reservas:agendar"), {
+            "servicio": self.servicio.pk, "barbero": self.barbero.pk,
+            "fecha": self.manana.isoformat(), "hora": "12:00",
+        })
+        self.assertContains(r, "máximo permitido")
+        self.assertEqual(Cita.objects.count(), 2)
+
+    def _cita_en(self, minutos):
+        inicio = ahora_local().replace(second=0, microsecond=0) + timedelta(minutes=minutos)
+        return Cita.objects.create(
+            cliente=self.cliente, barbero=self.barbero, servicio=self.servicio,
+            fecha=inicio.date(), hora_inicio=inicio.time(),
+            hora_fin=(inicio + timedelta(minutes=self.servicio.duracion_minutos)).time(),
+        )
+
+    def test_cancela_con_anticipacion(self):
+        cita = self._cita_en(24 * 60)
+        self.client.force_login(self.cliente)
+        self.client.post(reverse("reservas:cancelar_cita", args=[cita.pk]))
+        cita.refresh_from_db()
+        self.assertEqual(cita.estado, Cita.Estado.CANCELADA)
+
+    def test_no_cancela_fuera_de_plazo(self):
+        cita = self._cita_en(60)
+        self.client.force_login(self.cliente)
+        r = self.client.post(reverse("reservas:cancelar_cita", args=[cita.pk]), follow=True)
+        cita.refresh_from_db()
+        self.assertEqual(cita.estado, Cita.Estado.PENDIENTE)
+        self.assertContains(r, "comunícate con la barbería")
+
+
+class PaginasErrorTests(TestCase):
+    def test_pagina_404_propia(self):
+        r = self.client.get("/esta-pagina-no-existe/")
+        self.assertEqual(r.status_code, 404)
+        self.assertContains(r, "Página no encontrada", status_code=404)
+
+    def test_plantilla_500_se_renderiza(self):
+        self.assertIn("Algo salió mal", render_to_string("500.html"))

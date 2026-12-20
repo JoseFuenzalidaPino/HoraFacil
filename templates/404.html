@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Página no encontrada{% endblock %}
+{% block content %}
+<div class="hf-card hf-vacio my-5">
+  <i class="bi bi-scissors"></i>
+  <h1 class="h3 text-dark">Página no encontrada</h1>
+  <p class="mb-4">La dirección que buscas no existe o fue movida.</p>
+  <a href="{% url 'reservas:home' %}" class="btn btn-gold px-4"><i class="bi bi-house"></i> Volver al inicio</a>
+</div>
+{% endblock %}

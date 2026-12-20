@@ -1,9 +1,11 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
+
+HORAS_MINIMAS_CANCELACION = 2  # el cliente puede cancelar hasta 2 horas antes de la cita
 
 
 class Servicio(models.Model):
@@ -150,9 +152,14 @@ class Cita(models.Model):
         return self.inicio > timezone.localtime().replace(tzinfo=None)
 
     @property
+    def esta_activa(self):
+        return self.estado in (self.Estado.PENDIENTE, self.Estado.CONFIRMADA) and self.es_futura
+
+    @property
     def puede_cancelar(self):
-        activa = self.estado in (self.Estado.PENDIENTE, self.Estado.CONFIRMADA)
-        return activa and self.es_futura
+        """El cliente solo puede cancelar con HORAS_MINIMAS_CANCELACION de anticipación."""
+        limite = timezone.localtime().replace(tzinfo=None) + timedelta(hours=HORAS_MINIMAS_CANCELACION)
+        return self.esta_activa and self.inicio >= limite
 
     @property
     def estados_siguientes(self):

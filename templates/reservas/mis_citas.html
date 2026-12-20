@@ -10,7 +10,9 @@
   <a href="{% url 'reservas:agendar' %}" class="btn btn-gold"><i class="bi bi-calendar-plus"></i> Nueva hora</a>
 </div>
 
-<h5 class="mb-3">Próximas</h5>
+<h5 class="mb-2">Próximas</h5>
+<p class="small text-muted mb-3"><i class="bi bi-shield-check text-gold"></i>
+  Puedes tener hasta {{ max_citas }} horas agendadas a la vez y cancelarlas hasta {{ horas_cancelacion }} horas antes.</p>
 <div class="row g-3 mb-5">
   {% for c in proximas %}
     <div class="col-md-6 col-lg-4">
@@ -30,6 +32,9 @@
             {% csrf_token %}
             <button class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-x-circle"></i> Cancelar cita</button>
           </form>
+        {% elif c.esta_activa %}
+          <p class="small text-muted mt-auto mb-0"><i class="bi bi-info-circle"></i>
+            Ya no se puede cancelar en línea (plazo: {{ horas_cancelacion }} horas antes). Si no puedes asistir, comunícate con la barbería.</p>
         {% endif %}
       </div>
     </div>

@@ -4,13 +4,20 @@ from datetime import datetime, timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from usuarios.models import Usuario
+
 from .models import Barbero, Cita
 
 INTERVALO_MINUTOS = 30  # cada cuánto se ofrece una hora de inicio
 DIAS_MAXIMOS_RESERVA = 60  # cuánto hacia el futuro se puede agendar
+MAX_CITAS_ACTIVAS = 2  # citas futuras (pendientes o confirmadas) que puede tener un cliente a la vez
 
 
 class HoraNoDisponible(Exception):
+    pass
+
+
+class LimiteCitasAlcanzado(Exception):
     pass
 
 
@@ -50,6 +57,25 @@ def horas_disponibles(barbero, servicio, fecha):
     return horas
 
 
+def citas_activas(cliente):
+    """Citas pendientes o confirmadas del cliente que todavía no ocurren."""
+    ahora = ahora_local()
+    return [
+        c
+        for c in cliente.citas.filter(
+            fecha__gte=ahora.date(), estado__in=[Cita.Estado.PENDIENTE, Cita.Estado.CONFIRMADA]
+        )
+        if c.es_futura
+    ]
+
+
+def mensaje_limite():
+    return (
+        f"Ya tienes {MAX_CITAS_ACTIVAS} horas agendadas, que es el máximo permitido. "
+        "Podrás agendar otra cuando se realice o canceles alguna de ellas."
+    )
+
+
 def motivo_sin_horas(barbero, fecha):
     """Mensaje amigable que explica por qué no hay horas ese día."""
     hoy = ahora_local().date()
@@ -69,6 +95,10 @@ def motivo_sin_horas(barbero, fecha):
 def crear_cita(cliente, barbero, servicio, fecha, hora, notas=""):
     # Bloquea la fila del barbero para evitar que dos clientes tomen la misma hora a la vez.
     barbero = Barbero.objects.select_for_update().get(pk=barbero.pk)
+    # Bloquea también al cliente para que no supere el límite enviando varias reservas a la vez.
+    Usuario.objects.select_for_update().get(pk=cliente.pk)
+    if len(citas_activas(cliente)) >= MAX_CITAS_ACTIVAS:
+        raise LimiteCitasAlcanzado(mensaje_limite())
     if hora not in horas_disponibles(barbero, servicio, fecha):
         raise HoraNoDisponible("La hora seleccionada ya no está disponible. Elige otra, por favor.")
     inicio = datetime.combine(fecha, hora)
