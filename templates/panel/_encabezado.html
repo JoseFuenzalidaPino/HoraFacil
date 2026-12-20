@@ -8,5 +8,6 @@
     <li class="nav-item"><a class="nav-link {% if seccion == 'barberos' %}active bg-dark{% else %}text-dark{% endif %}" href="{% url 'reservas:panel_barberos' %}"><i class="bi bi-people"></i> Barberos</a></li>
     <li class="nav-item"><a class="nav-link {% if seccion == 'servicios' %}active bg-dark{% else %}text-dark{% endif %}" href="{% url 'reservas:panel_servicios' %}"><i class="bi bi-scissors"></i> Servicios</a></li>
     <li class="nav-item"><a class="nav-link {% if seccion == 'citas' %}active bg-dark{% else %}text-dark{% endif %}" href="{% url 'reservas:panel_citas' %}"><i class="bi bi-calendar3"></i> Citas</a></li>
+    <li class="nav-item"><a class="nav-link {% if seccion == 'inasistencias' %}active bg-dark{% else %}text-dark{% endif %}" href="{% url 'reservas:panel_inasistencias' %}"><i class="bi bi-person-x"></i> Inasistencias</a></li>
   </ul>
 </div>

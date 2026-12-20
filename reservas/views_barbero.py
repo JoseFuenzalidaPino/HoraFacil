@@ -35,7 +35,8 @@ def agenda_barbero(request):
         .select_related("cliente", "servicio")
         .order_by("hora_inicio")
     )
-    no_canceladas = citas_dia.exclude(estado=Cita.Estado.CANCELADA)
+    # El resumen del día no cuenta citas canceladas ni inasistencias (no generan ingreso).
+    no_canceladas = citas_dia.exclude(estado__in=[Cita.Estado.CANCELADA, Cita.Estado.NO_ASISTIO])
 
     # Tira semanal con el número de citas de cada día
     lunes = fecha - timedelta(days=fecha.weekday())
@@ -58,7 +59,11 @@ def agenda_barbero(request):
         "semana": semana,
         "semana_anterior": lunes - timedelta(days=7),
         "semana_siguiente": lunes + timedelta(days=7),
-        "citas": citas_dia,
+        "citas": citas_dia.annotate(
+            inasistencias=Count(
+                "cliente__citas", filter=Q(cliente__citas__estado=Cita.Estado.NO_ASISTIO), distinct=True
+            )
+        ),
         "horario": barbero.horarios.filter(dia_semana=fecha.weekday(), activo=True).first(),
         "dia_libre": barbero.dias_libres.filter(fecha=fecha).first(),
         "resumen": no_canceladas.aggregate(
@@ -92,10 +97,16 @@ def cita_detalle(request, pk):
         .select_related("servicio", "barbero__usuario")
         .order_by("-fecha")
     )
+    inasistencias = Cita.objects.filter(cliente=cita.cliente, estado=Cita.Estado.NO_ASISTIO).count()
     return render(
         request,
         "barbero/cita_detalle.html",
-        {"cita": cita, "visitas": visitas[:5], "total_visitas": visitas.count()},
+        {
+            "cita": cita,
+            "visitas": visitas[:5],
+            "total_visitas": visitas.count(),
+            "inasistencias": inasistencias,
+        },
     )
 
 
@@ -104,7 +115,7 @@ def cita_detalle(request, pk):
 def cambiar_estado(request, pk):
     cita = _obtener_cita(request, pk)
     nuevo = request.POST.get("estado")
-    if nuevo in cita.TRANSICIONES[cita.estado]:
+    if nuevo in cita.transiciones_permitidas():
         cita.estado = nuevo
         cita.save(update_fields=["estado", "actualizada"])
         messages.success(request, f"La cita quedó «{cita.get_estado_display()}».")

@@ -114,13 +114,15 @@ class Cita(models.Model):
         CONFIRMADA = "CONFIRMADA", "Confirmada"
         COMPLETADA = "COMPLETADA", "Completada"
         CANCELADA = "CANCELADA", "Cancelada"
+        NO_ASISTIO = "NO_ASISTIO", "No asistió"
 
     # Cambios de estado permitidos para el barbero/administrador
     TRANSICIONES = {
-        Estado.PENDIENTE: [Estado.CONFIRMADA, Estado.CANCELADA],
-        Estado.CONFIRMADA: [Estado.COMPLETADA, Estado.CANCELADA],
+        Estado.PENDIENTE: [Estado.CONFIRMADA, Estado.CANCELADA, Estado.NO_ASISTIO],
+        Estado.CONFIRMADA: [Estado.COMPLETADA, Estado.CANCELADA, Estado.NO_ASISTIO],
         Estado.COMPLETADA: [],
         Estado.CANCELADA: [],
+        Estado.NO_ASISTIO: [],
     }
 
     cliente = models.ForeignKey(
@@ -161,9 +163,16 @@ class Cita(models.Model):
         limite = timezone.localtime().replace(tzinfo=None) + timedelta(hours=HORAS_MINIMAS_CANCELACION)
         return self.esta_activa and self.inicio >= limite
 
+    def transiciones_permitidas(self):
+        """Estados a los que puede pasar la cita ahora. "No asistió" solo cuando ya pasó la hora de inicio."""
+        return [
+            e for e in self.TRANSICIONES[self.estado]
+            if not (e == self.Estado.NO_ASISTIO and self.es_futura)
+        ]
+
     @property
     def estados_siguientes(self):
-        return [(e, self.Estado(e).label) for e in self.TRANSICIONES[self.estado]]
+        return [(e, self.Estado(e).label) for e in self.transiciones_permitidas()]
 
     @property
     def color_estado(self):
@@ -172,4 +181,5 @@ class Cita(models.Model):
             self.Estado.CONFIRMADA: "primary",
             self.Estado.COMPLETADA: "success",
             self.Estado.CANCELADA: "secondary",
+            self.Estado.NO_ASISTIO: "danger",
         }[self.estado]

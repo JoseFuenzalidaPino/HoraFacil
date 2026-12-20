@@ -1,7 +1,7 @@
 """Panel del administrador / jefe de la barbería."""
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Max, Q, Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -183,3 +183,21 @@ def citas_lista(request):
         "panel/citas.html",
         {"seccion": "citas", "filtro": filtro, "pagina": pagina, "params": params.urlencode()},
     )
+
+
+# ---------- Inasistencias ----------
+
+@solo_admin
+def inasistencias(request):
+    """Clientes que no llegaron a una cita sin cancelarla, de más a menos inasistencias."""
+    no_asistio = Q(citas__estado=Cita.Estado.NO_ASISTIO)
+    clientes = (
+        Usuario.objects.annotate(
+            inasistencias=Count("citas", filter=no_asistio),
+            ultima=Max("citas__fecha", filter=no_asistio),
+            total_citas=Count("citas"),
+        )
+        .filter(inasistencias__gt=0)
+        .order_by("-inasistencias", "-ultima")
+    )
+    return render(request, "panel/inasistencias.html", {"seccion": "inasistencias", "clientes": clientes})

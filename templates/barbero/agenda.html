@@ -48,7 +48,9 @@
             <div class="hf-card hf-card-hover hf-timeline-item {{ c.estado }} p-3 mb-3 d-flex align-items-center gap-3">
               <div class="hf-hora">{{ c.hora_inicio|time:"H:i" }}<div class="small text-muted fw-normal">{{ c.hora_fin|time:"H:i" }}</div></div>
               <div class="flex-grow-1">
-                <div class="fw-semibold">{{ c.cliente.nombre_visible }}</div>
+                <div class="fw-semibold">{{ c.cliente.nombre_visible }}
+                  {% if c.inasistencias %}<span class="badge text-bg-danger ms-1" title="Inasistencias sin aviso"><i class="bi bi-exclamation-triangle-fill"></i> {{ c.inasistencias }} inasistencia{{ c.inasistencias|pluralize }}</span>{% endif %}
+                </div>
                 <div class="small text-muted"><i class="bi bi-scissors"></i> {{ c.servicio.nombre }} · {{ c.servicio.duracion_minutos }} min · ${{ c.servicio.precio|intcomma }}</div>
                 {% if c.notas %}<div class="small mt-1"><i class="bi bi-chat-left-text text-gold"></i> {{ c.notas|truncatechars:70 }}</div>{% endif %}
               </div>

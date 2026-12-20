@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Inasistencias{% endblock %}
+{% block content %}
+{% include "panel/_encabezado.html" with titulo_pagina="Clientes con inasistencias" %}
+
+<p class="text-muted mb-4"><i class="bi bi-info-circle"></i>
+  Clientes que no llegaron a una cita sin cancelarla. El barbero o el administrador registra la inasistencia
+  desde el detalle de la cita, una vez pasada su hora de inicio.</p>
+
+<div class="hf-card p-2">
+  <div class="table-responsive">
+    <table class="table table-hf align-middle mb-0">
+      <thead><tr><th>Cliente</th><th>Correo</th><th>Teléfono</th><th class="text-center">Inasistencias</th><th>Última inasistencia</th><th class="text-center">Citas totales</th></tr></thead>
+      <tbody>
+        {% for u in clientes %}
+          <tr>
+            <td class="fw-semibold">{{ u.nombre_visible }}</td>
+            <td><a href="mailto:{{ u.email }}">{{ u.email }}</a></td>
+            <td>{% if u.telefono %}<a href="tel:{{ u.telefono }}">{{ u.telefono }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            <td class="text-center"><span class="badge rounded-pill {% if u.inasistencias >= 3 %}text-bg-danger{% else %}text-bg-warning{% endif %} fs-6">{{ u.inasistencias }}</span></td>
+            <td>{{ u.ultima|date:"d-m-Y" }}</td>
+            <td class="text-center">{{ u.total_citas }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6"><div class="hf-vacio"><i class="bi bi-emoji-smile"></i>Ningún cliente tiene inasistencias registradas.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -175,6 +175,47 @@ class ReglasClienteTests(BaseDatos):
         self.assertContains(r, "comunícate con la barbería")
 
 
+class InasistenciaTests(BaseDatos):
+    def _cita_pasada(self):
+        inicio = ahora_local().replace(second=0, microsecond=0) - timedelta(hours=3)
+        return Cita.objects.create(
+            cliente=self.cliente, barbero=self.barbero, servicio=self.servicio,
+            fecha=inicio.date(), hora_inicio=inicio.time(),
+            hora_fin=(inicio + timedelta(minutes=30)).time(), estado=Cita.Estado.CONFIRMADA,
+        )
+
+    def test_no_se_marca_antes_de_la_hora(self):
+        cita = crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(10, 0))
+        self.client.force_login(self.barbero.usuario)
+        self.client.post(reverse("reservas:cambiar_estado", args=[cita.pk]), {"estado": "NO_ASISTIO"})
+        cita.refresh_from_db()
+        self.assertEqual(cita.estado, Cita.Estado.PENDIENTE)
+
+    def test_barbero_marca_no_asistio_y_ve_el_aviso(self):
+        cita = self._cita_pasada()
+        self.client.force_login(self.barbero.usuario)
+        self.client.post(reverse("reservas:cambiar_estado", args=[cita.pk]), {"estado": "NO_ASISTIO"})
+        cita.refresh_from_db()
+        self.assertEqual(cita.estado, Cita.Estado.NO_ASISTIO)
+
+        nueva = crear_cita(self.cliente, self.barbero, self.servicio, self.manana, time(10, 0))
+        r = self.client.get(reverse("reservas:cita_detalle", args=[nueva.pk]))
+        self.assertContains(r, "1 inasistencia")
+        r = self.client.get(reverse("reservas:agenda_barbero"), {"fecha": self.manana.isoformat()})
+        self.assertContains(r, "1 inasistencia")
+
+    def test_admin_ve_lista_de_inasistencias(self):
+        cita = self._cita_pasada()
+        cita.estado = Cita.Estado.NO_ASISTIO
+        cita.save()
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("reservas:panel_inasistencias"))
+        self.assertContains(r, self.cliente.email)
+        self.client.force_login(self.cliente)
+        r = self.client.get(reverse("reservas:panel_inasistencias"))
+        self.assertEqual(r.status_code, 302)
+
+
 class PaginasErrorTests(TestCase):
     def test_pagina_404_propia(self):
         r = self.client.get("/esta-pagina-no-existe/")

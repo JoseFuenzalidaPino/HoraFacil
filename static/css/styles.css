@@ -122,6 +122,7 @@ h1, h2, h3, h4, h5 { font-weight: 600; }
 .hf-timeline-item.CANCELADA { border-left-color: #adb5bd; opacity: .65; }
 .hf-timeline-item.COMPLETADA { border-left-color: #198754; }
 .hf-timeline-item.CONFIRMADA { border-left-color: var(--bs-primary); }
+.hf-timeline-item.NO_ASISTIO { border-left-color: var(--bs-danger); }
 .hf-hora { font-size: 1.15rem; font-weight: 700; min-width: 70px; }
 
 /* ---------- Formularios ---------- */

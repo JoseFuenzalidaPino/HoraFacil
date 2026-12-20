@@ -33,4 +33,5 @@ urlpatterns = [
     path("panel/servicios/nuevo/", views_panel.servicio_form, name="panel_servicio_crear"),
     path("panel/servicios/<int:pk>/editar/", views_panel.servicio_form, name="panel_servicio_editar"),
     path("panel/citas/", views_panel.citas_lista, name="panel_citas"),
+    path("panel/inasistencias/", views_panel.inasistencias, name="panel_inasistencias"),
 ]
